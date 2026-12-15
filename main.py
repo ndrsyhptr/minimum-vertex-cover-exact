@@ -1,0 +1,146 @@
+import sys
+
+def solve_graph(n, edge_pairs):
+    adj = [0] * n
+    for u, v in edge_pairs:
+        if u != v:
+            adj[u] |= 1 << v
+            adj[v] |= 1 << u
+    if n == 0:
+        return 0
+    active = (1 << n) - 1
+    best = 0
+    undo = []
+
+    def upper_bound(active, need):
+        # clique cover bound: greedy coloring of the complement
+        colors = []
+        t = active
+        while t:
+            b = t & -t
+            i = b.bit_length() - 1
+            t ^= b
+            ai = ~adj[i]
+            for ci in range(len(colors)):
+                if not (ai & colors[ci]):
+                    colors[ci] |= b
+                    break
+            else:
+                colors.append(b)
+                if len(colors) > need:
+                    return len(colors)
+        ub = len(colors)
+        if ub <= need:
+            return ub
+        # matching bound: alpha <= |V| - matching
+        m = 0
+        r = active
+        while r:
+            b = r & -r
+            i = b.bit_length() - 1
+            nb = adj[i] & r & ~b
+            if nb:
+                j = (nb & -nb).bit_length() - 1
+                m += 1
+                r &= ~b & ~(1 << j)
+            else:
+                r &= ~b
+        ub2 = active.bit_count() - m
+        return ub if ub < ub2 else ub2
+
+    def rec(active, cur):
+        nonlocal best
+        start = len(undo)
+        vmax = -1
+        while active:
+            # pick min-degree vertex, track max-degree one
+            mind = 64
+            mv = -1
+            maxd = -1
+            vmax = -1
+            t = active
+            while t:
+                b = t & -t
+                i = b.bit_length() - 1
+                t ^= b
+                d = (adj[i] & active).bit_count()
+                if d > maxd:
+                    maxd = d
+                    vmax = i
+                if d < mind:
+                    mind = d
+                    mv = i
+                    if d <= 1:
+                        break
+            if mind == 0:
+                cur += 1
+                active &= ~(1 << mv)
+                continue
+            if mind == 1:
+                u = (adj[mv] & active).bit_length() - 1
+                cur += 1
+                active &= ~((1 << mv) | (1 << u))
+                continue
+            if mind == 2:
+                nb = adj[mv] & active
+                u = nb.bit_length() - 1
+                w = (nb & ~(1 << u)).bit_length() - 1
+                if adj[u] & (1 << w):
+                    cur += 1
+                    active &= ~((1 << mv) | (1 << u) | (1 << w))
+                else:
+                    # fold: merge w into u, remove v
+                    old_u = adj[u]
+                    adj[u] |= adj[w]
+                    x = adj[w] & active
+                    while x:
+                        b = x & -x
+                        xi = b.bit_length() - 1
+                        x ^= b
+                        if xi != u:
+                            undo.append((xi, adj[xi]))
+                            adj[xi] |= (1 << u)
+                    undo.append((u, old_u))
+                    cur += 1
+                    active &= ~((1 << mv) | (1 << w))
+                continue
+            break
+        if not active:
+            if cur > best:
+                best = cur
+            for idx, val in reversed(undo[start:]):
+                adj[idx] = val
+            del undo[start:]
+            return
+        if cur + upper_bound(active, best - cur) > best:
+            # branch on max-degree vertex (from the last full scan)
+            v = vmax
+            # include v
+            rec(active & ~(1 << v) & ~adj[v], cur + 1)
+            # exclude v
+            rec(active & ~(1 << v), cur)
+        for idx, val in reversed(undo[start:]):
+            adj[idx] = val
+        del undo[start:]
+
+    rec(active, 0)
+    return n - best
+
+def main():
+    data = sys.stdin.buffer.read().split()
+    if not data:
+        return
+    it = iter(data)
+    t = int(next(it))
+    out = []
+    for _ in range(t):
+        n = int(next(it)); m = int(next(it))
+        edges = []
+        for _ in range(m):
+            u = int(next(it)); v = int(next(it))
+            edges.append((u, v))
+        out.append(str(solve_graph(n, edges)))
+    sys.stdout.write("\n".join(out) + "\n")
+
+if __name__ == "__main__":
+    main()
