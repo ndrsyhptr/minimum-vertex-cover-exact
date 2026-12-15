@@ -1,13 +1,16 @@
 import sys
 
 def solve_graph(n, edge_pairs):
+    if n == 0 or not edge_pairs:
+        return 0
     adj = [0] * n
     for u, v in edge_pairs:
         if u != v:
             adj[u] |= 1 << v
             adj[v] |= 1 << u
-    if n == 0:
+    if not any(adj):
         return 0
+    sys.setrecursionlimit(max(1000, 4 * n + 100))
     active = (1 << n) - 1
     best = 0
     undo = []
