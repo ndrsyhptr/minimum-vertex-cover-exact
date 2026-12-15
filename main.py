@@ -144,7 +144,15 @@ def main():
             with open(os.path.join(outdir, case + ".out"), "w") as f:
                 f.write(solve_text(data))
         return
-    sys.stdout.write(solve_text(sys.stdin.buffer.read()))
+    # Local convenience only: when no /input directory exists, answer a batch
+    # piped on stdin, and never block waiting for one that may not come.
+    try:
+        import select
+        ready = select.select([sys.stdin], [], [], 0.2)[0]
+    except (ImportError, ValueError, OSError):
+        ready = []
+    if ready:
+        sys.stdout.write(solve_text(sys.stdin.buffer.read()))
 
 
 def solve_text(data):
