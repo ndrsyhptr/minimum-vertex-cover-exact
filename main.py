@@ -1,3 +1,4 @@
+import os
 import sys
 
 def solve_graph(n, edge_pairs):
@@ -130,20 +131,36 @@ def solve_graph(n, edge_pairs):
     return n - best
 
 def main():
-    data = sys.stdin.buffer.read().split()
-    if not data:
+    indir = os.environ.get("MAKEFUN_INPUT_DIR", "/input")
+    outdir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+    if os.path.isdir(indir):
+        os.makedirs(outdir, exist_ok=True)
+        for name in sorted(os.listdir(indir)):
+            if not name.endswith(".in"):
+                continue
+            with open(os.path.join(indir, name), "rb") as f:
+                data = f.read()
+            case = name[:-3]
+            with open(os.path.join(outdir, case + ".out"), "w") as f:
+                f.write(solve_text(data))
         return
-    it = iter(data)
+    sys.stdout.write(solve_text(sys.stdin.buffer.read()))
+
+
+def solve_text(data):
+    parts = data.split()
+    if not parts:
+        return ""
+    it = iter(parts)
     t = int(next(it))
     out = []
     for _ in range(t):
         n = int(next(it)); m = int(next(it))
         edges = []
         for _ in range(m):
-            u = int(next(it)); v = int(next(it))
-            edges.append((u, v))
+            edges.append((int(next(it)), int(next(it))))
         out.append(str(solve_graph(n, edges)))
-    sys.stdout.write("\n".join(out) + "\n")
+    return "\n".join(out) + "\n"
 
 if __name__ == "__main__":
     main()
